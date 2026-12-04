@@ -128,19 +128,57 @@ if ! grep -Eq 'name="select"[^>]*id="10"' "$INPUT_CONFIG"; then
     exit 1
 fi
 
+# Leaf on its own OS (xylem) runs every game as a client of its Wayland
+# compositor, and says so with LEAF_DISPLAY_SERVER=wayland; stock never sets
+# it. The compositor owns the display and turns the picture for the panel, so
+# YabaSanshiro draws upright, as on a TV. The pad there is the Leaf Gamepad:
+# the Loong's buttons under another name and GUID, which the input config is
+# looked up by, so it gets a copy of the Loong's entry, this player's own
+# bindings included.
+DISPLAY_IS_WAYLAND=0
+if [ "${LEAF_DISPLAY_SERVER:-}" = wayland ]; then
+    DISPLAY_IS_WAYLAND=1
+    if ! grep -q 'deviceName="Leaf Gamepad"' "$INPUT_CONFIG"; then
+        input_tmp="$INPUT_CONFIG.tmp.$$"
+        awk '
+            /<inputConfig/ { block = ""; collecting = 1 }
+            collecting { block = block $0 "\n" }
+            collecting && /<\/inputConfig>/ {
+                collecting = 0
+                if (block ~ /deviceName="Loong Gamepad"/)
+                    loong = block
+            }
+            /<\/inputList>/ && loong != "" {
+                gsub(/deviceName="Loong Gamepad"/, "deviceName=\"Leaf Gamepad\"", loong)
+                gsub(/deviceGUID="[^"]*"/, "deviceGUID=\"060088f3464c00000100000000010000\"", loong)
+                printf "%s", loong
+            }
+            { print }
+        ' "$INPUT_CONFIG" >"$input_tmp" && mv "$input_tmp" "$INPUT_CONFIG"
+        rm -f "$input_tmp"
+    fi
+fi
+
 export HOME="$HOME_DIR"
 export TMPDIR="$RUNTIME_DIR"
-export SDL_VIDEODRIVER=kmsdrm
-export SDL_KMSDRM_REQUIRE_DRM_MASTER=1
-export SDL_AUDIODRIVER=pulseaudio
-export PULSE_SERVER="${PULSE_SERVER:-unix:/tmp/pulse-socket}"
+if [ "$DISPLAY_IS_WAYLAND" = 1 ]; then
+    # The OS's SDL picks its own audio driver: there it is ALSA, whose default
+    # device is PulseAudio's plugin, and PulseAudio is found by its own
+    # client.conf.
+    export SDL_VIDEODRIVER=wayland
+else
+    export SDL_VIDEODRIVER=kmsdrm
+    export SDL_KMSDRM_REQUIRE_DRM_MASTER=1
+    export SDL_AUDIODRIVER=pulseaudio
+    export PULSE_SERVER="${PULSE_SERVER:-unix:/tmp/pulse-socket}"
+fi
 export YABASANSHIRO_BACKUP_PATH="$BACKUP_DIR/backup.bin"
 export YABASANSHIRO_STATE_DIR="$STATE_DIR"
 # Leaf says which screen the game is on (LEAF_DISPLAY_*, set by jawakad; unset
 # means the built-in panel). The panel is a portrait part mounted sideways, so
 # the picture and the menu are rotated for it; a TV needs neither. The rotation
 # patch only checks that the variable exists, so on a TV it must be unset.
-if [ "${LEAF_DISPLAY_OUTPUT:-panel}" = hdmi ]; then
+if [ "${LEAF_DISPLAY_OUTPUT:-panel}" = hdmi ] || [ "$DISPLAY_IS_WAYLAND" = 1 ]; then
     unset YABASANSHIRO_MLP1_ROTATE_90
 else
     export YABASANSHIRO_MLP1_ROTATE_90=1
@@ -236,7 +274,11 @@ fi
 {
     printf 'probe=sr0\n'
     printf 'resolution_cli_default=original\n'
-    printf 'rotation=mlp1-native-90\n'
+    if [ "$DISPLAY_IS_WAYLAND" = 1 ]; then
+        printf 'rotation=compositor\n'
+    else
+        printf 'rotation=mlp1-native-90\n'
+    fi
     printf 'frameskip=upstream-default-enabled\n'
     printf 'bios_mode=%s\n' "$selected_bios"
     printf 'backup_path=%s\n' "$YABASANSHIRO_BACKUP_PATH"

@@ -59,7 +59,8 @@ printf '1\n' >"$APP_STATE_ROOT/.umrk-defaults-version"
 run_wrapper() {
     local -a bios_env=("$@")
     env -u UMRK_ENV_FILE -u LEAF_DISPLAY_OUTPUT -u LEAF_DISPLAY_CONNECTOR \
-        -u LEAF_DISPLAY_MODE -u LEAF_DISPLAY_ASPECT \
+        -u LEAF_DISPLAY_MODE -u LEAF_DISPLAY_ASPECT -u LEAF_DISPLAY_SERVER \
+        -u SDL_AUDIODRIVER -u PULSE_SERVER -u SDL_KMSDRM_REQUIRE_DRM_MASTER \
         PLATFORM=mlp1 \
         SDCARD_PATH="$SDCARD_PATH_TEST" \
         USERDATA_PATH="$USERDATA_PATH_TEST" \
@@ -285,4 +286,32 @@ run_wrapper LEAF_DISPLAY_OUTPUT=hdmi LEAF_DISPLAY_MODE=1280x720@60 \
     LEAF_DISPLAY_ASPECT=4:3 YABASANSHIRO_MLP1_ROTATE_90=inherited
 grep -F 'YABASANSHIRO_MLP1_ROTATE_90[]' "$LOG_FILE" >/dev/null
 
-printf 'Verified wrapper quoting, input seed, roster, BIOS selection contract, and the panel and TV display handoff\n'
+# Leaf's own OS (LEAF_DISPLAY_SERVER=wayland): a Wayland client, upright, the
+# OS's SDL picking its own audio, and the Leaf Gamepad's input entry copied
+# once from this player's Loong entry. Stock never adds that entry.
+INPUT_CONFIG="$APP_STATE_ROOT/home/.emulationstation/es_temporaryinput.cfg"
+if grep -q 'deviceName="Leaf Gamepad"' "$INPUT_CONFIG"; then
+    echo "wrapper added the Leaf Gamepad input entry on stock" >&2
+    exit 1
+fi
+run_wrapper LEAF_DISPLAY_SERVER=wayland
+grep -F 'SDL_VIDEODRIVER=<wayland>' "$LOG_FILE" >/dev/null
+grep -F 'SDL_KMSDRM_REQUIRE_DRM_MASTER=<>' "$LOG_FILE" >/dev/null
+grep -F 'SDL_AUDIODRIVER=<>' "$LOG_FILE" >/dev/null
+grep -F 'PULSE_SERVER=<>' "$LOG_FILE" >/dev/null
+grep -F 'YABASANSHIRO_MLP1_ROTATE_90[]' "$LOG_FILE" >/dev/null
+grep -Fx 'rotation=compositor' "$LOG_FILE" >/dev/null
+run_wrapper LEAF_DISPLAY_SERVER=wayland
+if [ "$(grep -c 'deviceName="Leaf Gamepad"' "$INPUT_CONFIG")" != 1 ] ||
+   [ "$(grep -c 'deviceName="Loong Gamepad"' "$INPUT_CONFIG")" != 1 ] ||
+   ! grep -q 'deviceGUID="060088f3464c00000100000000010000"' "$INPUT_CONFIG"; then
+    echo "wrapper did not keep exactly one Leaf Gamepad input entry" >&2
+    exit 1
+fi
+leaf_select="$(awk '/deviceName="Leaf Gamepad"/ { leaf = 1 } leaf && /name="select"/ { print; exit }' "$INPUT_CONFIG")"
+case "$leaf_select" in
+    *'id="10"'*) ;;
+    *) echo "Leaf Gamepad input entry lost the Menu binding" >&2; exit 1 ;;
+esac
+
+printf 'Verified wrapper quoting, input seed, roster, BIOS selection contract, the panel and TV display handoff, and the Wayland client on xylem\n'
