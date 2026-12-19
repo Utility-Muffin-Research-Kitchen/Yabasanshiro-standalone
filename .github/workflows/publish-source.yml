@@ -127,18 +127,18 @@ jobs:
             echo "Build Leaf with \`YABASANSHIRO_SOURCE_TAG=$SOURCE_TAG\`."
           } >>"$GITHUB_STEP_SUMMARY"
 
-      - name: Checkout MLP1 toolchain flags
+      - name: Checkout xylem toolchain flags
         if: steps.resolve.outputs.mode == 'publish'
         uses: actions/checkout@v4
         with:
-          repository: Utility-Muffin-Research-Kitchen/mlp1-toolchain
-          path: mlp1-toolchain
+          repository: Utility-Muffin-Research-Kitchen/xylem-toolchain
+          path: xylem-toolchain
 
       - name: Build and verify source archive
         if: steps.resolve.outputs.mode == 'publish'
         env:
-          MLP1_FLAGS_DIR: ${{ github.workspace }}/mlp1-toolchain/flags
-          TOOLCHAIN_IMAGE: ghcr.io/utility-muffin-research-kitchen/mlp1-toolchain:latest
+          MLP1_FLAGS_DIR: ${{ github.workspace }}/xylem-toolchain/flags
+          TOOLCHAIN_IMAGE: ghcr.io/utility-muffin-research-kitchen/xylem-toolchain@sha256:060271ce8aa5d90043ed1b753da5c76e459d2fbd28628a4bfa96e0ae7eff40e7
         run: |
           docker pull "$TOOLCHAIN_IMAGE"
           make package-source BUILD_JOBS=4

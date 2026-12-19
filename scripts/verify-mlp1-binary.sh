@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DOCKER="${DOCKER:-docker}"
-TOOLCHAIN_IMAGE="${TOOLCHAIN_IMAGE:-ghcr.io/utility-muffin-research-kitchen/mlp1-toolchain:local}"
+TOOLCHAIN_IMAGE="${TOOLCHAIN_IMAGE:-ghcr.io/utility-muffin-research-kitchen/xylem-toolchain:local}"
 BINARY="$ROOT_DIR/output/mlp1/build/bin/yabasanshiro"
 PROVENANCE_DIR="$ROOT_DIR/output/mlp1/build/provenance"
 
@@ -20,7 +20,7 @@ file "$BINARY" | grep -q 'ELF 64-bit LSB.*ARM aarch64'
 "$DOCKER" run --rm \
     -v "$ROOT_DIR":/build:ro \
     "$TOOLCHAIN_IMAGE" \
-    bash -lc '
+    bash -c '
         set -euo pipefail
         binary=/build/output/mlp1/build/bin/yabasanshiro
         "$CROSS_TRIPLE-readelf" -h "$binary" >/tmp/yaba-elf-header

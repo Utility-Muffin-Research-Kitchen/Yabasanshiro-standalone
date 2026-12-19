@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 
 DOCKER ?= docker
-TOOLCHAIN_IMAGE ?= ghcr.io/utility-muffin-research-kitchen/mlp1-toolchain:local
+TOOLCHAIN_IMAGE ?= ghcr.io/utility-muffin-research-kitchen/xylem-toolchain:local
 HOST_TOOLS_IMAGE ?= gcc@sha256:3e239a5ea77200b9163c825a0a5ebc17ca99f3bbb4d08241ee0fb9c174325880
 BUILD_JOBS ?=
 MLP1_BUILD_PROFILE ?= perf
