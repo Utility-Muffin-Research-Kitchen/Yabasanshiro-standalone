@@ -8,7 +8,6 @@ MANIFEST="$PACKAGE_DIR/manifest.json"
 for required_path in \
     "$PACKAGE_DIR/bin/yabasanshiro" \
     "$PACKAGE_DIR/launch.sh" \
-    "$PACKAGE_DIR/defaults/config.version" \
     "$PACKAGE_DIR/defaults/es_temporaryinput.cfg" \
     "$PACKAGE_DIR/licenses/DISTRIBUTION-BASIS.md" \
     "$PACKAGE_DIR/licenses/upstream-LICENSE.txt" \
@@ -71,7 +70,6 @@ jq -e '
   (.corresponding_source.commit == null or
     (.corresponding_source.commit | test("^[0-9a-f]{40}$"))) and
   .package_schema_version == 1 and
-  .config_schema_version == 2 and
   (.patches | type == "array" and length > 0) and
   all(.patches[];
     (.sha256 | test("^[0-9a-f]{64}$")) and
@@ -80,8 +78,17 @@ jq -e '
   (.files | type == "array" and length > 0)
 ' "$MANIFEST" >/dev/null
 
+grep -F 'deviceName="Leaf Gamepad"' \
+    "$PACKAGE_DIR/defaults/es_temporaryinput.cfg" >/dev/null
+grep -F 'deviceGUID="060088f3464c00000100000000010000"' \
+    "$PACKAGE_DIR/defaults/es_temporaryinput.cfg" >/dev/null
 grep -F 'name="select"        type="button" id="10"' \
     "$PACKAGE_DIR/defaults/es_temporaryinput.cfg" >/dev/null
+if grep -F 'Loong Gamepad' \
+    "$PACKAGE_DIR/defaults/es_temporaryinput.cfg" >/dev/null; then
+    echo "packaged input config still carries Loong Gamepad" >&2
+    exit 1
+fi
 
 binary_sha="$(shasum -a 256 "$PACKAGE_DIR/bin/yabasanshiro" | awk '{print $1}')"
 if [ "$binary_sha" != "$(jq -r '.binary_sha256' "$MANIFEST")" ]; then

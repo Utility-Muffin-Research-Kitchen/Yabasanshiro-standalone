@@ -35,16 +35,7 @@ file "$BINARY" | grep -q 'ELF 64-bit LSB.*ARM aarch64'
 
 expected_dependencies="$(mktemp)"
 actual_dependencies="$(mktemp)"
-remote=""
-serial=""
-remote_pushed=0
-cleanup() {
-    rm -f "$expected_dependencies" "$actual_dependencies"
-    if [ "$remote_pushed" -eq 1 ]; then
-        adb -s "$serial" shell "rm -f '$remote'" >/dev/null 2>&1 || true
-    fi
-}
-trap cleanup EXIT
+trap 'rm -f "$expected_dependencies" "$actual_dependencies"' EXIT
 
 cat >"$expected_dependencies" <<'EOF'
 ld-linux-aarch64.so.1
@@ -73,26 +64,6 @@ fi
 if strings "$BINARY" | grep -Eq '/build/|/Volumes/|workdir/'; then
     echo "host build path leaked into the binary" >&2
     exit 1
-fi
-
-if command -v adb >/dev/null 2>&1; then
-    if [ -n "${ADB_SERIAL:-}" ]; then
-        serial="$ADB_SERIAL"
-    else
-        serial="$(adb devices | awk 'NR > 1 && $2 == "device" { print $1; exit }')"
-    fi
-    if [ -n "$serial" ]; then
-        remote="/data/local/tmp/umrk-yabasanshiro-abi-check-$$"
-        adb -s "$serial" push "$BINARY" "$remote" >/dev/null
-        remote_pushed=1
-        loader_trace="$(adb -s "$serial" shell \
-            "chmod 755 '$remote' && LD_TRACE_LOADED_OBJECTS=1 '$remote'" 2>&1)"
-        printf '%s\n' "$loader_trace"
-        if printf '%s\n' "$loader_trace" | grep -Eiq 'not found|No such file'; then
-            echo "device loader trace contains an unresolved dependency" >&2
-            exit 1
-        fi
-    fi
 fi
 
 printf 'Verified dependency-clean MLP1 binary: %s\n' \

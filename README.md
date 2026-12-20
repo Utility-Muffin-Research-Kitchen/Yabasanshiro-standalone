@@ -33,9 +33,8 @@ Leaf release builds set `YABASANSHIRO_SOURCE_URL` and
 asset published by this repository. Local development packages point at the
 repository and leave the source checksum empty.
 
-The MLP1 wrapper forces YabaSanshiro's native 90-degree gameplay rotation and
-uses a small NanoGUI-only transform for the native menu. Normal gameplay does
-not incur a framebuffer rotation copy. HLE BIOS is the default because the
+The wrapper runs YabaSanshiro as a Wayland client and draws upright; the
+compositor handles display orientation. HLE BIOS is the default because the
 pinned reference revision black-screens Shining Force III with the tested
 external BIOS; set `YABASANSHIRO_BIOS_MODE=external` for an explicit
 compatibility test. Direct wrapper callers use

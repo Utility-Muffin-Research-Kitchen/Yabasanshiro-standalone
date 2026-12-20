@@ -63,31 +63,19 @@ LOG_DIR="$LOGS_PATH/yabasanshiro"
 LOG_FILE="$LOG_DIR/sr0.log"
 RUNTIME_DIR="$UMRK_RUNTIME_PATH/yabasanshiro"
 DEFAULT_INPUT="$ROOT_DIR/defaults/es_temporaryinput.cfg"
-DEFAULT_VERSION_FILE="$ROOT_DIR/defaults/config.version"
-INSTALLED_VERSION_FILE="$APP_STATE_ROOT/.umrk-defaults-version"
 INPUT_CONFIG="$ES_CONFIG_DIR/es_temporaryinput.cfg"
 
 for required_path in \
     "$ROOT_DIR/bin/yabasanshiro" \
-    "$DEFAULT_INPUT" \
-    "$DEFAULT_VERSION_FILE"; do
+    "$DEFAULT_INPUT"; do
     if [ ! -f "$required_path" ]; then
         log "YabaSanshiro package input missing: $required_path"
         exit 1
     fi
 done
 
-default_version="$(tr -d '[:space:]' <"$DEFAULT_VERSION_FILE")"
-case "$default_version" in
-    ''|*[!0-9]*)
-        log "invalid YabaSanshiro defaults version: $default_version"
-        exit 1
-        ;;
-esac
-
-# Phase-2 is intentionally embedded-controller-only. Jawaka's private input
-# namespace keeps the physical and virtual Loong devices (same name/GUID) from
-# colliding, while this assertion prevents an unstable SDL instance mapping.
+# Embedded-controller-only: require Jawaka's single-device calibrated roster so
+# the SDL instance mapping stays stable.
 if [ "${JAWAKA_INPUT_ROSTER_COUNT:-}" != "1" ] ||
    [ "${JAWAKA_RETROARCH_JOYPAD_INDEX:-}" != "0" ]; then
     log "YabaSanshiro SR0 requires the one-device calibrated Jawaka roster"
@@ -98,91 +86,26 @@ mkdir -p "$ES_CONFIG_DIR" "$YABA_CONFIG_DIR" "$BACKUP_DIR" "$STATE_DIR" \
     "$LOG_DIR" "$RUNTIME_DIR"
 if [ ! -f "$INPUT_CONFIG" ]; then
     cp "$DEFAULT_INPUT" "$INPUT_CONFIG"
+elif ! grep -q 'deviceName="Leaf Gamepad"' "$INPUT_CONFIG"; then
+    # A file from another system, with no entry for the pad there is here: its
+    # bindings mean nothing on it, and without one no button works.
+    mv -f "$INPUT_CONFIG" "$INPUT_CONFIG.old"
+    cp "$DEFAULT_INPUT" "$INPUT_CONFIG"
+    log "YabaSanshiro input config had no Leaf Gamepad: kept as $INPUT_CONFIG.old"
 fi
-
-installed_version=0
-if [ -f "$INSTALLED_VERSION_FILE" ]; then
-    installed_version="$(tr -d '[:space:]' <"$INSTALLED_VERSION_FILE")"
-    case "$installed_version" in
-        ''|*[!0-9]*)
-            log "invalid installed YabaSanshiro defaults version: $installed_version"
-            exit 1
-            ;;
-    esac
-fi
-if [ "$installed_version" -lt "$default_version" ]; then
-    if [ "$installed_version" -lt 2 ]; then
-        input_tmp="$INPUT_CONFIG.tmp.$$"
-        sed '/name="select"/s/id="[0-9][0-9]*"/id="10"/' \
-            "$INPUT_CONFIG" >"$input_tmp"
-        mv "$input_tmp" "$INPUT_CONFIG"
-    fi
-    if ! grep -Eq 'name="select"[^>]*id="10"' "$INPUT_CONFIG"; then
-        log "YabaSanshiro input config does not bind Leaf Menu to button 10"
-        exit 1
-    fi
-    printf '%s\n' "$default_version" >"$INSTALLED_VERSION_FILE"
-fi
+# Menu opens YabaSanshiro's menu through "select". A player may bind it to
+# something else, so this is only worth a line in the log.
 if ! grep -Eq 'name="select"[^>]*id="10"' "$INPUT_CONFIG"; then
     log "YabaSanshiro input config does not bind Leaf Menu to button 10"
-    exit 1
-fi
-
-# Leaf on its own OS (xylem) runs every game as a client of its Wayland
-# compositor, and says so with LEAF_DISPLAY_SERVER=wayland; stock never sets
-# it. The compositor owns the display and turns the picture for the panel, so
-# YabaSanshiro draws upright, as on a TV. The pad there is the Leaf Gamepad:
-# the Loong's buttons under another name and GUID, which the input config is
-# looked up by, so it gets a copy of the Loong's entry, this player's own
-# bindings included.
-DISPLAY_IS_WAYLAND=0
-if [ "${LEAF_DISPLAY_SERVER:-}" = wayland ]; then
-    DISPLAY_IS_WAYLAND=1
-    if ! grep -q 'deviceName="Leaf Gamepad"' "$INPUT_CONFIG"; then
-        input_tmp="$INPUT_CONFIG.tmp.$$"
-        awk '
-            /<inputConfig/ { block = ""; collecting = 1 }
-            collecting { block = block $0 "\n" }
-            collecting && /<\/inputConfig>/ {
-                collecting = 0
-                if (block ~ /deviceName="Loong Gamepad"/)
-                    loong = block
-            }
-            /<\/inputList>/ && loong != "" {
-                gsub(/deviceName="Loong Gamepad"/, "deviceName=\"Leaf Gamepad\"", loong)
-                gsub(/deviceGUID="[^"]*"/, "deviceGUID=\"060088f3464c00000100000000010000\"", loong)
-                printf "%s", loong
-            }
-            { print }
-        ' "$INPUT_CONFIG" >"$input_tmp" && mv "$input_tmp" "$INPUT_CONFIG"
-        rm -f "$input_tmp"
-    fi
 fi
 
 export HOME="$HOME_DIR"
 export TMPDIR="$RUNTIME_DIR"
-if [ "$DISPLAY_IS_WAYLAND" = 1 ]; then
-    # The OS's SDL picks its own audio driver: there it is ALSA, whose default
-    # device is PulseAudio's plugin, and PulseAudio is found by its own
-    # client.conf.
-    export SDL_VIDEODRIVER=wayland
-else
-    export SDL_VIDEODRIVER=kmsdrm
-    export SDL_KMSDRM_REQUIRE_DRM_MASTER=1
-    export SDL_AUDIODRIVER=pulseaudio
-    export PULSE_SERVER="${PULSE_SERVER:-unix:/tmp/pulse-socket}"
-fi
+# The OS's SDL picks its own audio driver: ALSA, whose default device is
+# PulseAudio's plugin, and PulseAudio is found by its own client.conf.
+export SDL_VIDEODRIVER=wayland
 export YABASANSHIRO_BACKUP_PATH="$BACKUP_DIR/backup.bin"
 export YABASANSHIRO_STATE_DIR="$STATE_DIR"
-# Leaf says which screen the game is on (LEAF_DISPLAY_*, set by jawakad; unset
-# means the built-in panel). The panel is a portrait part mounted sideways, so
-# the picture and the menu are rotated for it; a TV needs neither. The rotation
-# patch only checks that the variable exists, so on a TV it must be unset.
-if [ "${LEAF_DISPLAY_OUTPUT:-panel}" = hdmi ] || [ "$DISPLAY_IS_WAYLAND" = 1 ]; then
-    unset YABASANSHIRO_MLP1_ROTATE_90
-else
-    export YABASANSHIRO_MLP1_ROTATE_90=1
-fi
 
 # BIOS selection. Two callers, one behavior each:
 #
@@ -274,11 +197,7 @@ fi
 {
     printf 'probe=sr0\n'
     printf 'resolution_cli_default=original\n'
-    if [ "$DISPLAY_IS_WAYLAND" = 1 ]; then
-        printf 'rotation=compositor\n'
-    else
-        printf 'rotation=mlp1-native-90\n'
-    fi
+    printf 'rotation=compositor\n'
     printf 'frameskip=upstream-default-enabled\n'
     printf 'bios_mode=%s\n' "$selected_bios"
     printf 'backup_path=%s\n' "$YABASANSHIRO_BACKUP_PATH"

@@ -19,7 +19,6 @@ ROM_PATH="$SDCARD_PATH_TEST/Roms/SATURN/Shining Force III's \${cash}; [USA], v1.
 mkdir -p "$PACKAGE_DIR/bin" "$PACKAGE_DIR/defaults" \
     "$(dirname "$ROM_PATH")" "$SATURN_BIOS_DIR"
 cp "$ROOT_DIR/config/mlp1/launch.sh" "$PACKAGE_DIR/launch.sh"
-cp "$ROOT_DIR/config/mlp1/defaults/config.version" "$PACKAGE_DIR/defaults/"
 cp "$ROOT_DIR/config/mlp1/defaults/es_temporaryinput.cfg" "$PACKAGE_DIR/defaults/"
 touch "$ROM_PATH" "$SATURN_BIOS_DIR/saturn_bios.bin" \
     "$BIOS_PATH_TEST/saturn_bios.bin"
@@ -43,16 +42,7 @@ EOF
 chmod 0755 "$PACKAGE_DIR/bin/yabasanshiro" "$PACKAGE_DIR/launch.sh"
 
 APP_STATE_ROOT="$USERDATA_PATH_TEST/yabasanshiro"
-mkdir -p "$APP_STATE_ROOT/home/.emulationstation"
-cp "$PACKAGE_DIR/defaults/es_temporaryinput.cfg" \
-    "$APP_STATE_ROOT/home/.emulationstation/es_temporaryinput.cfg"
-legacy_input="$TMP_ROOT/legacy-es_temporaryinput.cfg"
-sed 's/name="select"        type="button" id="10"/name="select"        type="button" id="8"/' \
-    "$APP_STATE_ROOT/home/.emulationstation/es_temporaryinput.cfg" >"$legacy_input"
-mv "$legacy_input" "$APP_STATE_ROOT/home/.emulationstation/es_temporaryinput.cfg"
-printf '\n<!-- edited v1 config -->\n' >>\
-    "$APP_STATE_ROOT/home/.emulationstation/es_temporaryinput.cfg"
-printf '1\n' >"$APP_STATE_ROOT/.umrk-defaults-version"
+INPUT_CONFIG="$APP_STATE_ROOT/home/.emulationstation/es_temporaryinput.cfg"
 
 # Any NAME=VALUE arguments are handed to env verbatim, so a case can set the
 # BIOS contract variables -- or deliberately leave one unset.
@@ -61,6 +51,7 @@ run_wrapper() {
     env -u UMRK_ENV_FILE -u LEAF_DISPLAY_OUTPUT -u LEAF_DISPLAY_CONNECTOR \
         -u LEAF_DISPLAY_MODE -u LEAF_DISPLAY_ASPECT -u LEAF_DISPLAY_SERVER \
         -u SDL_AUDIODRIVER -u PULSE_SERVER -u SDL_KMSDRM_REQUIRE_DRM_MASTER \
+        -u YABASANSHIRO_MLP1_ROTATE_90 \
         PLATFORM=mlp1 \
         SDCARD_PATH="$SDCARD_PATH_TEST" \
         USERDATA_PATH="$USERDATA_PATH_TEST" \
@@ -71,27 +62,32 @@ run_wrapper() {
         UMRK_RUNTIME_PATH="$RUNTIME_PATH_TEST" \
         JAWAKA_INPUT_ROSTER_COUNT=1 \
         JAWAKA_RETROARCH_JOYPAD_INDEX=0 \
-        "${bios_env[@]}" \
+        ${bios_env[@]+"${bios_env[@]}"} \
         "$PACKAGE_DIR/launch.sh" "$ROM_PATH"
 }
 
 run_wrapper
 LOG_FILE="$LOGS_PATH_TEST/yabasanshiro/sr0.log"
 for expected_path in \
-    "$APP_STATE_ROOT/home/.emulationstation/es_temporaryinput.cfg" \
-    "$APP_STATE_ROOT/.umrk-defaults-version" \
+    "$INPUT_CONFIG" \
     "$LOG_FILE"; do
     if [ ! -f "$expected_path" ]; then
         echo "wrapper did not create expected file: $expected_path" >&2
         exit 1
     fi
 done
+if [ -e "$APP_STATE_ROOT/.umrk-defaults-version" ]; then
+    echo "wrapper unexpectedly wrote .umrk-defaults-version" >&2
+    exit 1
+fi
 
-grep -F 'name="select"        type="button" id="10"' \
-    "$APP_STATE_ROOT/home/.emulationstation/es_temporaryinput.cfg" >/dev/null
-grep -F '<!-- edited v1 config -->' \
-    "$APP_STATE_ROOT/home/.emulationstation/es_temporaryinput.cfg" >/dev/null
-grep -Fx '2' "$APP_STATE_ROOT/.umrk-defaults-version" >/dev/null
+grep -F 'deviceName="Leaf Gamepad"' "$INPUT_CONFIG" >/dev/null
+grep -F 'deviceGUID="060088f3464c00000100000000010000"' "$INPUT_CONFIG" >/dev/null
+grep -F 'name="select"        type="button" id="10"' "$INPUT_CONFIG" >/dev/null
+if grep -F 'Loong Gamepad' "$INPUT_CONFIG" >/dev/null; then
+    echo "fresh input config unexpectedly contains Loong Gamepad" >&2
+    exit 1
+fi
 
 for expected_dir in \
     "$SAVES_PATH_TEST/YabaSanshiro" \
@@ -103,15 +99,16 @@ for expected_dir in \
 done
 
 grep -F "HOME=<$APP_STATE_ROOT/home>" "$LOG_FILE" >/dev/null
-grep -F 'SDL_VIDEODRIVER=<kmsdrm>' "$LOG_FILE" >/dev/null
-grep -F 'SDL_KMSDRM_REQUIRE_DRM_MASTER=<1>' "$LOG_FILE" >/dev/null
-grep -F 'SDL_AUDIODRIVER=<pulseaudio>' "$LOG_FILE" >/dev/null
+grep -F 'SDL_VIDEODRIVER=<wayland>' "$LOG_FILE" >/dev/null
+grep -F 'SDL_KMSDRM_REQUIRE_DRM_MASTER=<>' "$LOG_FILE" >/dev/null
+grep -F 'SDL_AUDIODRIVER=<>' "$LOG_FILE" >/dev/null
+grep -F 'PULSE_SERVER=<>' "$LOG_FILE" >/dev/null
 grep -F "YABASANSHIRO_BACKUP_PATH=<$SAVES_PATH_TEST/YabaSanshiro/backup.bin>" \
     "$LOG_FILE" >/dev/null
 grep -F "YABASANSHIRO_STATE_DIR=<$STATES_PATH_TEST/YabaSanshiro>" \
     "$LOG_FILE" >/dev/null
-grep -F 'YABASANSHIRO_MLP1_ROTATE_90=<1>' "$LOG_FILE" >/dev/null
-grep -F 'rotation=mlp1-native-90' "$LOG_FILE" >/dev/null
+grep -F 'YABASANSHIRO_MLP1_ROTATE_90[]' "$LOG_FILE" >/dev/null
+grep -Fx 'rotation=compositor' "$LOG_FILE" >/dev/null
 grep -F 'resolution_cli_default=original' "$LOG_FILE" >/dev/null
 grep -F 'bios_mode=hle' "$LOG_FILE" >/dev/null
 grep -F "backup_path=$SAVES_PATH_TEST/YabaSanshiro/backup.bin" "$LOG_FILE" >/dev/null
@@ -232,28 +229,72 @@ chmod 644 "$OTHER_BIOS"
 # Back to the default caller shape for the input-config cases below.
 run_wrapper
 
-printf '\n<!-- user edit -->\n' >>\
-    "$APP_STATE_ROOT/home/.emulationstation/es_temporaryinput.cfg"
-input_sha_before="$(shasum -a 256 \
-    "$APP_STATE_ROOT/home/.emulationstation/es_temporaryinput.cfg" | awk '{print $1}')"
+printf '\n<!-- user edit -->\n' >>"$INPUT_CONFIG"
+input_sha_before="$(shasum -a 256 "$INPUT_CONFIG" | awk '{print $1}')"
 run_wrapper
-input_sha_after="$(shasum -a 256 \
-    "$APP_STATE_ROOT/home/.emulationstation/es_temporaryinput.cfg" | awk '{print $1}')"
+input_sha_after="$(shasum -a 256 "$INPUT_CONFIG" | awk '{print $1}')"
 if [ "$input_sha_before" != "$input_sha_after" ]; then
     echo "wrapper overwrote a user-edited input config" >&2
     exit 1
 fi
 
-input_config="$APP_STATE_ROOT/home/.emulationstation/es_temporaryinput.cfg"
-cp "$input_config" "$TMP_ROOT/valid-input.cfg"
+cp "$INPUT_CONFIG" "$TMP_ROOT/valid-input.cfg"
+# A player who bound "select" to another button still gets the game.
 sed 's/name="select"        type="button" id="10"/name="select"        type="button" id="8"/' \
-    "$input_config" >"$TMP_ROOT/invalid-input.cfg"
-mv "$TMP_ROOT/invalid-input.cfg" "$input_config"
-if run_wrapper >/dev/null 2>&1; then
-    echo "wrapper accepted a config that would strand Menu forwarding" >&2
+    "$INPUT_CONFIG" >"$TMP_ROOT/rebound-input.cfg"
+cp "$TMP_ROOT/rebound-input.cfg" "$INPUT_CONFIG"
+run_wrapper
+cmp "$TMP_ROOT/rebound-input.cfg" "$INPUT_CONFIG"
+grep -F 'arg_' "$LOG_FILE" >/dev/null
+
+# A config without a Leaf Gamepad entry is kept beside the default one.
+cat >"$INPUT_CONFIG" <<'EOF'
+<?xml version="1.0"?>
+<inputList>
+  <inputConfig
+      type="joystick"
+      deviceName="Loong Gamepad"
+      deviceGUID="1900fe3c039900001399000002010000">
+    <input name="select"        type="button" id="10" value="1"/>
+  </inputConfig>
+</inputList>
+EOF
+cp "$INPUT_CONFIG" "$TMP_ROOT/loong-only.cfg"
+run_wrapper
+cmp "$TMP_ROOT/loong-only.cfg" "$INPUT_CONFIG.old"
+cmp "$PACKAGE_DIR/defaults/es_temporaryinput.cfg" "$INPUT_CONFIG"
+
+# Existing xylem beta cards carry both the older Loong Gamepad block and the
+# cloned Leaf Gamepad block (plus a leftover .umrk-defaults-version file).
+# Launching against them must succeed without modifying the user's file.
+cat >"$INPUT_CONFIG" <<'EOF'
+<?xml version="1.0"?>
+<inputList>
+  <inputConfig
+      type="joystick"
+      deviceName="Loong Gamepad"
+      deviceGUID="1900fe3c039900001399000002010000">
+    <input name="select"        type="button" id="10" value="1"/>
+  </inputConfig>
+  <inputConfig
+      type="joystick"
+      deviceName="Leaf Gamepad"
+      deviceGUID="060088f3464c00000100000000010000">
+    <input name="select"        type="button" id="10" value="1"/>
+  </inputConfig>
+</inputList>
+<!-- beta user edit -->
+EOF
+printf '2\n' >"$APP_STATE_ROOT/.umrk-defaults-version"
+beta_sha_before="$(shasum -a 256 "$INPUT_CONFIG" | awk '{print $1}')"
+run_wrapper
+beta_sha_after="$(shasum -a 256 "$INPUT_CONFIG" | awk '{print $1}')"
+if [ "$beta_sha_before" != "$beta_sha_after" ]; then
+    echo "wrapper modified an existing beta card input config" >&2
     exit 1
 fi
-mv "$TMP_ROOT/valid-input.cfg" "$input_config"
+
+mv "$TMP_ROOT/valid-input.cfg" "$INPUT_CONFIG"
 
 if env -u UMRK_ENV_FILE \
     PLATFORM=mlp1 \
@@ -276,42 +317,4 @@ if "$PACKAGE_DIR/launch.sh" "$TMP_ROOT/missing.chd" >/dev/null 2>&1; then
     exit 1
 fi
 
-# The screen jawakad reports (LEAF_DISPLAY_*): the portrait panel, when unset
-# or named, gets the rotation; a TV gets none, with the variable absent.
-run_wrapper
-grep -F 'YABASANSHIRO_MLP1_ROTATE_90[set]' "$LOG_FILE" >/dev/null
-run_wrapper LEAF_DISPLAY_OUTPUT=panel LEAF_DISPLAY_MODE=720x960@60
-grep -F 'YABASANSHIRO_MLP1_ROTATE_90=<1>' "$LOG_FILE" >/dev/null
-run_wrapper LEAF_DISPLAY_OUTPUT=hdmi LEAF_DISPLAY_MODE=1280x720@60 \
-    LEAF_DISPLAY_ASPECT=4:3 YABASANSHIRO_MLP1_ROTATE_90=inherited
-grep -F 'YABASANSHIRO_MLP1_ROTATE_90[]' "$LOG_FILE" >/dev/null
-
-# Leaf's own OS (LEAF_DISPLAY_SERVER=wayland): a Wayland client, upright, the
-# OS's SDL picking its own audio, and the Leaf Gamepad's input entry copied
-# once from this player's Loong entry. Stock never adds that entry.
-INPUT_CONFIG="$APP_STATE_ROOT/home/.emulationstation/es_temporaryinput.cfg"
-if grep -q 'deviceName="Leaf Gamepad"' "$INPUT_CONFIG"; then
-    echo "wrapper added the Leaf Gamepad input entry on stock" >&2
-    exit 1
-fi
-run_wrapper LEAF_DISPLAY_SERVER=wayland
-grep -F 'SDL_VIDEODRIVER=<wayland>' "$LOG_FILE" >/dev/null
-grep -F 'SDL_KMSDRM_REQUIRE_DRM_MASTER=<>' "$LOG_FILE" >/dev/null
-grep -F 'SDL_AUDIODRIVER=<>' "$LOG_FILE" >/dev/null
-grep -F 'PULSE_SERVER=<>' "$LOG_FILE" >/dev/null
-grep -F 'YABASANSHIRO_MLP1_ROTATE_90[]' "$LOG_FILE" >/dev/null
-grep -Fx 'rotation=compositor' "$LOG_FILE" >/dev/null
-run_wrapper LEAF_DISPLAY_SERVER=wayland
-if [ "$(grep -c 'deviceName="Leaf Gamepad"' "$INPUT_CONFIG")" != 1 ] ||
-   [ "$(grep -c 'deviceName="Loong Gamepad"' "$INPUT_CONFIG")" != 1 ] ||
-   ! grep -q 'deviceGUID="060088f3464c00000100000000010000"' "$INPUT_CONFIG"; then
-    echo "wrapper did not keep exactly one Leaf Gamepad input entry" >&2
-    exit 1
-fi
-leaf_select="$(awk '/deviceName="Leaf Gamepad"/ { leaf = 1 } leaf && /name="select"/ { print; exit }' "$INPUT_CONFIG")"
-case "$leaf_select" in
-    *'id="10"'*) ;;
-    *) echo "Leaf Gamepad input entry lost the Menu binding" >&2; exit 1 ;;
-esac
-
-printf 'Verified wrapper quoting, input seed, roster, BIOS selection contract, the panel and TV display handoff, and the Wayland client on xylem\n'
+printf 'Verified wrapper quoting, Leaf Gamepad input seed, beta card compatibility, roster, BIOS selection contract, and Wayland launch\n'

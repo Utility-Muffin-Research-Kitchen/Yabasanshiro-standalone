@@ -43,7 +43,6 @@ for required_path in \
     "$BUILD_DIR/bin/yabasanshiro" \
     "$BUILD_DIR/provenance/build-manifest.json" \
     "$ROOT_DIR/config/mlp1/launch.sh" \
-    "$ROOT_DIR/config/mlp1/defaults/config.version" \
     "$ROOT_DIR/config/mlp1/defaults/es_temporaryinput.cfg" \
     "$ROOT_DIR/licenses/DISTRIBUTION-BASIS.md" \
     "$SOURCE_DIR/LICENSE" \
@@ -65,8 +64,6 @@ mkdir -p "$OUTPUT_DIR/bin" "$OUTPUT_DIR/defaults" \
 install -m 0755 "$BUILD_DIR/bin/yabasanshiro" \
     "$OUTPUT_DIR/bin/yabasanshiro"
 install -m 0755 "$ROOT_DIR/config/mlp1/launch.sh" "$OUTPUT_DIR/launch.sh"
-install -m 0644 "$ROOT_DIR/config/mlp1/defaults/config.version" \
-    "$OUTPUT_DIR/defaults/config.version"
 install -m 0644 "$ROOT_DIR/config/mlp1/defaults/es_temporaryinput.cfg" \
     "$OUTPUT_DIR/defaults/es_temporaryinput.cfg"
 install -m 0644 "$ROOT_DIR/licenses/DISTRIBUTION-BASIS.md" \
@@ -100,9 +97,9 @@ Archive name: $SOURCE_ARCHIVE_NAME
 The archive includes the exact patched source, dependency source, build
 scripts, licences, provenance, and checksums used for this build.
 
-The MLP1 port forces the native renderer and menu into the panel's landscape
-orientation. HLE BIOS is still the default. Leaf's Saturn BIOS picker selects a
-specific staged image and passes it as YABASANSHIRO_BIOS_FILE with
+YabaSanshiro runs as a Wayland client and draws upright; the compositor handles
+display orientation. HLE BIOS is the default. Leaf's Saturn BIOS picker selects
+a specific staged image and passes it as YABASANSHIRO_BIOS_FILE with
 YABASANSHIRO_BIOS_MODE=external; that file is checked and used exactly as given,
 and never copied or renamed. A direct caller that sets no file keeps the older
 YABASANSHIRO_BIOS_MODE=hle|external|auto behavior over
@@ -117,7 +114,6 @@ The physical Menu button opens YabaSanshiro's native menu. Down three times and
 A chooses Exit and returns to Leaf.
 EOF
 
-config_version="$(tr -d '[:space:]' <"$OUTPUT_DIR/defaults/config.version")"
 checksums_file="$(mktemp)"
 trap 'rm -f "$checksums_file"' EXIT
 (
@@ -136,7 +132,6 @@ files_json="$(
 )"
 jq \
     --argjson package_schema_version 1 \
-    --argjson config_schema_version "$config_version" \
     --arg source_url "$SOURCE_URL" \
     --arg source_archive "$SOURCE_ARCHIVE_NAME" \
     --arg source_sha256 "$SOURCE_SHA256" \
@@ -145,7 +140,6 @@ jq \
     --argjson files "$files_json" \
     '. + {
       package_schema_version: $package_schema_version,
-      config_schema_version: $config_schema_version,
       corresponding_source: {
         url: $source_url,
         archive: $source_archive,
