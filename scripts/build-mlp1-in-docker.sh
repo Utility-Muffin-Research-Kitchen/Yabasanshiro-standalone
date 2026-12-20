@@ -17,8 +17,18 @@ ARTIFACT_DIR=/build/output/mlp1/build
         "$SOURCE_DIR/yabause/src/retro_arena/nanogui-sdl/ext/eigen"
 )
 
-# shellcheck source=/dev/null
-. /umrk-flags/mlp1-build-flags.env
+if [ -f /umrk-flags/umrk-build-flags.env ]; then
+    # shellcheck source=/dev/null
+    . /umrk-flags/umrk-build-flags.env
+else
+    # shellcheck source=/dev/null
+    . /umrk-flags/mlp1-build-flags.env
+fi
+
+# Yabause passes mismatched pointers and calls undeclared functions in some 24
+# places. GCC 14 and later stop on those; keep them the warnings they were.
+OLD_C_FLAGS="-Wno-error=incompatible-pointer-types -Wno-error=int-conversion"
+OLD_C_FLAGS="$OLD_C_FLAGS -Wno-error=implicit-function-declaration"
 
 jobs="${BUILD_JOBS:-}"
 if [ -z "$jobs" ]; then
@@ -34,7 +44,7 @@ mkdir -p "$BUILD_DIR" "$ARTIFACT_DIR/bin" "$ARTIFACT_DIR/provenance"
 /usr/bin/cmake -S "$SOURCE_ROOT" -B "$BUILD_DIR" --fresh \
     -DCMAKE_TOOLCHAIN_FILE="$CMAKE_TOOLCHAIN_FILE" \
     -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_C_FLAGS="$UMRK_MLP1_PROFILE_CFLAGS -D_GNU_SOURCE" \
+    -DCMAKE_C_FLAGS="$UMRK_MLP1_PROFILE_CFLAGS -D_GNU_SOURCE $OLD_C_FLAGS" \
     -DCMAKE_CXX_FLAGS="$UMRK_MLP1_PROFILE_CXXFLAGS -D_GNU_SOURCE" \
     -DCMAKE_EXE_LINKER_FLAGS="$UMRK_MLP1_PROFILE_LDFLAGS" \
     -DCMAKE_PROJECT_INCLUDE="$SOURCE_ROOT/src/retro_arena/n2.cmake" \

@@ -2,7 +2,7 @@
 
 This repository builds the non-libretro `retro_arena` YabaSanshiro frontend for
 the Miniloong Pocket 1 (RK3566/Cortex-A55). The port is pinned to the
-revision carried by ROCKNIX and builds with the shared UMRK MLP1 toolchain,
+revision carried by ROCKNIX and builds with the shared UMRK xylem toolchain,
 GLES 3, SDL2, and the AArch64 devMiyax dynarec.
 
 ```sh

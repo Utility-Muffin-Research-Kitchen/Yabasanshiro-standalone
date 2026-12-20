@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DOCKER="${DOCKER:-docker}"
-TOOLCHAIN_IMAGE="${TOOLCHAIN_IMAGE:-ghcr.io/utility-muffin-research-kitchen/mlp1-toolchain:local}"
+TOOLCHAIN_IMAGE="${TOOLCHAIN_IMAGE:-ghcr.io/utility-muffin-research-kitchen/xylem-toolchain:local}"
 HOST_TOOLS_IMAGE="${HOST_TOOLS_IMAGE:-gcc@sha256:3e239a5ea77200b9163c825a0a5ebc17ca99f3bbb4d08241ee0fb9c174325880}"
 BUILD_JOBS="${BUILD_JOBS:-}"
 MLP1_BUILD_PROFILE="${MLP1_BUILD_PROFILE:-perf}"
@@ -19,21 +19,22 @@ for command_name in git jq shasum; do
 done
 if [ -z "$FLAGS_DIR" ]; then
     for candidate in \
-        "$ROOT_DIR/../mlp1-toolchain/flags" \
-        "$ROOT_DIR/../../mlp1-toolchain/flags"; do
-        if [ -f "$candidate/mlp1-build-flags.env" ]; then
+        "$ROOT_DIR/../xylem-toolchain/flags" \
+        "$ROOT_DIR/../../xylem-toolchain/flags"; do
+        if [ -f "$candidate/umrk-build-flags.env" ]; then
             FLAGS_DIR="$candidate"
             break
         fi
     done
 fi
-if [ ! -f "${FLAGS_DIR:-}/mlp1-build-flags.env" ]; then
-    echo "missing shared MLP1 flags: $FLAGS_DIR/mlp1-build-flags.env" >&2
+if [ ! -f "${FLAGS_DIR:-}/umrk-build-flags.env" ] &&
+   [ ! -f "${FLAGS_DIR:-}/mlp1-build-flags.env" ]; then
+    echo "missing shared build flags: ${FLAGS_DIR:-}/umrk-build-flags.env" >&2
     exit 1
 fi
 if ! "$DOCKER" image inspect "$TOOLCHAIN_IMAGE" >/dev/null 2>&1; then
     echo "missing Docker image: $TOOLCHAIN_IMAGE" >&2
-    echo "build it with: make -C ../mlp1-toolchain image" >&2
+    echo "build it with: make -C ../xylem-toolchain image" >&2
     exit 1
 fi
 
