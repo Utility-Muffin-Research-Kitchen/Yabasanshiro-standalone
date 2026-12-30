@@ -10,27 +10,10 @@ CMAKE_DIR="$ROOT_DIR/output/mlp1/cmake"
 # shellcheck disable=SC1091
 . "$ROOT_DIR/upstream.env"
 
-SOURCE_ARCHIVE_NAME="yabasanshiro-standalone-${YABASANSHIRO_UPSTREAM_VERSION}-mlp1-source.tar.gz"
-SOURCE_URL="${YABASANSHIRO_SOURCE_URL:-https://github.com/Utility-Muffin-Research-Kitchen/Yabasanshiro-standalone}"
-SOURCE_SHA256="${YABASANSHIRO_SOURCE_SHA256:-}"
-# The corresponding-source release this build's archive was published under, and
-# the commit it was cut from. They are recorded separately from the URL so a
-# source revision tag that differs from the Leaf release tag is unambiguous in
-# the manifest rather than something a reader has to parse back out of a URL.
-SOURCE_TAG="${YABASANSHIRO_SOURCE_TAG:-}"
-SOURCE_COMMIT="${YABASANSHIRO_SOURCE_COMMIT:-}"
-if [ -n "$SOURCE_SHA256" ] && [[ ! "$SOURCE_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
-    echo "invalid YABASANSHIRO_SOURCE_SHA256" >&2
-    exit 1
-fi
-if [ -n "$SOURCE_COMMIT" ] && [[ ! "$SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
-    echo "invalid YABASANSHIRO_SOURCE_COMMIT" >&2
-    exit 1
-fi
-if [ -n "$SOURCE_TAG" ] && [[ "$SOURCE_TAG" == */* ]]; then
-    echo "invalid YABASANSHIRO_SOURCE_TAG" >&2
-    exit 1
-fi
+# Leaf's make xylem-source-archives publishes this package's source beside each
+# release. The Leaf version isn't known here, so the text names the pattern.
+SOURCE_URL="https://github.com/Utility-Muffin-Research-Kitchen/Leaf/releases"
+SOURCE_ARCHIVE_NAME="Leaf-<version>-source-yabasanshiro.tar.gz"
 
 for command_name in jq shasum file; do
     if ! command -v "$command_name" >/dev/null 2>&1; then
@@ -91,10 +74,11 @@ distributed under GPLv2 without imposing the conflicting upstream EULA. See
 licenses/DISTRIBUTION-BASIS.md for the recorded distribution basis. RetroArch
 remains the Saturn default; this standalone build is an optional faster route.
 
-Corresponding source: $SOURCE_URL
-Archive name: $SOURCE_ARCHIVE_NAME
+Corresponding source: $SOURCE_ARCHIVE_NAME
+It is in the same release as the Leaf ZIP this package came in:
+$SOURCE_URL
 
-The archive includes the exact patched source, dependency source, build
+The archive has the patched source, the source of the dependencies, the build
 scripts, licences, provenance, and checksums used for this build.
 
 YabaSanshiro runs as a Wayland client and draws upright; the compositor handles
@@ -134,18 +118,12 @@ jq \
     --argjson package_schema_version 1 \
     --arg source_url "$SOURCE_URL" \
     --arg source_archive "$SOURCE_ARCHIVE_NAME" \
-    --arg source_sha256 "$SOURCE_SHA256" \
-    --arg source_tag "$SOURCE_TAG" \
-    --arg source_commit "$SOURCE_COMMIT" \
     --argjson files "$files_json" \
     '. + {
       package_schema_version: $package_schema_version,
       corresponding_source: {
         url: $source_url,
-        archive: $source_archive,
-        sha256: (if $source_sha256 == "" then null else $source_sha256 end),
-        tag: (if $source_tag == "" then null else $source_tag end),
-        commit: (if $source_commit == "" then null else $source_commit end)
+        archive: $source_archive
       },
       files: $files
     }' "$BUILD_DIR/provenance/build-manifest.json" >"$OUTPUT_DIR/manifest.json"

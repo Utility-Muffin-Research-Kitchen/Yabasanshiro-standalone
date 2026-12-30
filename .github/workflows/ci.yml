@@ -35,7 +35,7 @@ jobs:
           make smoke-launch-wrapper verify-package-mlp1
           archive=$(find output/mlp1/source -maxdepth 1 -name '*-source.tar.gz' -print -quit)
           first=$(sha256sum "$archive" | awk '{print $1}')
-          ./scripts/package-source.sh
+          make smoke-dist-source dist-source
           second=$(sha256sum "$archive" | awk '{print $1}')
           test "$first" = "$second"
           (cd "$(dirname "$archive")" && sha256sum -c "$(basename "$archive").sha256")

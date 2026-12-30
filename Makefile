@@ -7,8 +7,8 @@ BUILD_JOBS ?=
 MLP1_BUILD_PROFILE ?= perf
 
 .PHONY: fetch-upstream build-host-tools build-mlp1 verify-mlp1 \
-	package-mlp1 package-source package-release verify-package-mlp1 \
-	smoke-launch-wrapper clean
+	package-mlp1 package-source package-release dist-source \
+	verify-package-mlp1 smoke-launch-wrapper smoke-dist-source clean
 
 fetch-upstream:
 	./scripts/fetch-upstream.sh
@@ -37,11 +37,20 @@ package-source: build-mlp1
 
 package-release: package-mlp1 package-source
 
+# The source of the program that is already packaged. Builds nothing, and stops
+# if this checkout doesn't have that program's source.
+dist-source:
+	./scripts/verify-source-matches-package.sh
+	./scripts/package-source.sh
+
 verify-package-mlp1:
 	./scripts/verify-mlp1-package.sh
 
 smoke-launch-wrapper:
 	./scripts/smoke-launch-wrapper.sh
+
+smoke-dist-source:
+	./scripts/smoke-dist-source.sh
 
 clean:
 	rm -rf output/mlp1

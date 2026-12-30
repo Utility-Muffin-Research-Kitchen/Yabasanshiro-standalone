@@ -18,20 +18,23 @@ provenance are written below `output/mlp1/`.
 archive. The source archive contains the exact patched upstream tree, recursive
 submodules, the pinned nlohmann/json and libchdr sources, this repository's
 build and packaging code, build provenance, licence texts, and `SHA256SUMS`.
-Publish that archive and its `.sha256` file before the matching Leaf binary
-release. Leaf records a direct link to the exact asset; the public repository
-alone is not treated as the release's self-contained source artifact.
 
-The `Publish corresponding source` workflow handles this for each Leaf
-release. When `main` already has a published source release, the workflow
-reuses it: nothing is rebuilt or uploaded, and the Leaf tag is added to that
-release's `Leaf releases:` notes line. The run summary names the source tag to
-pass to the Leaf build as `YABASANSHIRO_SOURCE_TAG`.
+## The source archive of a Leaf release
 
-Leaf release builds set `YABASANSHIRO_SOURCE_URL` and
-`YABASANSHIRO_SOURCE_SHA256` so the runtime package records the exact source
-asset published by this repository. Local development packages point at the
-repository and leave the source checksum empty.
+Leaf's `make xylem-source-archives` makes this archive for each release, with
+the ones of its other emulators, and names it
+`Leaf-<version>-source-yabasanshiro.tar.gz`. Publish it in the same release as
+the Leaf ZIPs: the package's `README.txt` and `manifest.json` send people there.
+
+Leaf runs `make dist-source` here, after `make package-mlp1`. It builds nothing.
+It stops when the package is missing or from another build, when `patches/` has
+changed since that build, or when `workdir/` isn't the pinned source with those
+patches. `make smoke-dist-source` tests that.
+
+Leaf 0.14 and older took the source from this repository's own releases, made by
+the `Publish corresponding source` workflow. Leaf 1.0 doesn't use that workflow.
+
+## How it runs
 
 The wrapper runs YabaSanshiro as a Wayland client and draws upright; the
 compositor handles display orientation. HLE BIOS is the default because the
