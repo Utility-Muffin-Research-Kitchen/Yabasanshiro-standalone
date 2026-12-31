@@ -23,8 +23,10 @@ build and packaging code, build provenance, licence texts, and `SHA256SUMS`.
 
 Leaf's `make xylem-source-archives` makes this archive for each release, with
 the ones of its other emulators, and names it
-`Leaf-<version>-source-yabasanshiro.tar.gz`. Publish it in the same release as
-the Leaf ZIPs: the package's `README.txt` and `manifest.json` send people there.
+`Leaf-<version>-source-yabasanshiro.tar.gz`. Publish it in
+[leaf-sources](https://github.com/Utility-Muffin-Research-Kitchen/leaf-sources),
+in the release with that Leaf version's tag: the package's `README.txt` and
+`manifest.json` send people there.
 
 Leaf runs `make dist-source` here, after `make package-mlp1`. It builds nothing.
 It stops when the package is missing or from another build, when `patches/` has
