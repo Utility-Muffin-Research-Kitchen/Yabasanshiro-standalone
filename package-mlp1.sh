@@ -10,9 +10,10 @@ CMAKE_DIR="$ROOT_DIR/output/mlp1/cmake"
 # shellcheck disable=SC1091
 . "$ROOT_DIR/upstream.env"
 
-# Leaf's make xylem-source-archives publishes this package's source beside each
-# release. The Leaf version isn't known here, so the text names the pattern.
-SOURCE_URL="https://github.com/Utility-Muffin-Research-Kitchen/Leaf/releases"
+# Leaf's make xylem-source-archives makes this package's source archive, and
+# leaf-sources publishes it for each Leaf version, stable or beta. The version
+# isn't known here, so the text names the pattern.
+SOURCE_URL="https://github.com/Utility-Muffin-Research-Kitchen/leaf-sources/releases"
 SOURCE_ARCHIVE_NAME="Leaf-<version>-source-yabasanshiro.tar.gz"
 
 for command_name in jq shasum file; do
@@ -75,7 +76,7 @@ licenses/DISTRIBUTION-BASIS.md for the recorded distribution basis. RetroArch
 remains the Saturn default; this standalone build is an optional faster route.
 
 Corresponding source: $SOURCE_ARCHIVE_NAME
-It is in the same release as the Leaf ZIP this package came in:
+It is in the release with the number of the Leaf version this package came in:
 $SOURCE_URL
 
 The archive has the patched source, the source of the dependencies, the build
